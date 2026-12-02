@@ -22,31 +22,6 @@ spread, and how old the book is.*
 - **Archives** the top 10 as Parquet and the raw frames as NDJSON + zstd, one file per 15 minutes each.
 - **Shows** the book live in the terminal, 10 frames a second.
 
-## Measured performance
-
-One hour of live traffic on 2026-11-20 (21:34–22:34 UTC). All services ran in Docker on a laptop
-with an Intel i7-12800H. The numbers come from the book builder's progress log and from each
-Parquet file's metadata.
-
-| Measure | Result |
-|---|---|
-| Messages (WebSocket frames) handled | **19.95 / s**: 71,797 in one hour. This is the rate Coinbase sent; the builder never fell behind. |
-| Time per message | **0.286 ms** average: 0.036 ms to decode and 0.250 ms to apply to the book |
-| Headroom | about **3,500 messages / s** if the builder did nothing else (1000 ÷ 0.286) |
-| Slowest messages | 58 ms and 52 ms, both full-book snapshots (3.9 MB, ~34,900 price levels). Every other message took 4 ms or less. |
-| Parquet file, 15 minutes (9,000 rows) | **430–653 KiB**, 543 KiB on average (62 bytes a row): about 51 MiB a day |
-
-| Parquet file (UTC) | Rows | Size | Bytes per row |
-|---|---|---|---|
-| 21:30 (partial, the run started at 21:34) | 6,465 | 543 KiB | 86.0 |
-| 21:45 | 9,000 | 653 KiB | 74.3 |
-| 22:00 | 9,000 | 620 KiB | 70.5 |
-| 22:15 | 9,000 | 471 KiB | 53.6 |
-| 22:30 | 9,000 | 430 KiB | 48.9 |
-
-Quieter quarter hours compress better: in 22:15 and 22:30 the best price changed about 900 times,
-against about 1,900 times in each earlier quarter hour. The times above are 5-second averages from
-the log, not percentiles.
 
 ## Architecture
 
@@ -115,8 +90,7 @@ python3.14 -m venv .venv
 .venv/bin/python -m pytest
 ```
 
-The 159 unit tests need no network and no broker. GitHub Actions runs them on every push and pull
-request.
+GitHub Actions runs them on every push and pull request.
 
 ## Project layout
 
@@ -145,9 +119,7 @@ docs/            architecture
 ## Scope and limits
 
 - One symbol (BTC-USD) and one Redpanda broker.
-- The book builder saves no read position. A restart replays the raw topic from its oldest record to
-  find a snapshot.
-- Times per message are 5-second averages, so the median and the slowest 1% are not known.
+- The book builder saves no read position currently.
 
 ## Future work
 
