@@ -1,15 +1,16 @@
 # l2-orderbook
 
-Captures Coinbase's live BTC-USD Level 2 order book feed, rebuilds the book in memory, and archives
-it to Parquet. Each job is one small Python service, and Redpanda topics connect them.
+A data pipeline that captures Coinbase's live BTC-USD Level 2 WebSocket channel, rebuilds the book in
+memory, and archives it to Parquet. Each job is one small Python service, and Redpanda topics
+connect them.
 
 [![Tests](https://github.com/yzha212/l2-orderbook/actions/workflows/tests.yml/badge.svg)](https://github.com/yzha212/l2-orderbook/actions/workflows/tests.yml)
 ![Python 3.14](https://img.shields.io/badge/python-3.14-blue)
 
 ![Live dashboard: the top 10 bids and asks for BTC-USD, repainted 10 times a second](assets/dashboard.gif)
 
-*The live dashboard (`docker compose run --rm dashboard`): top 10 price levels on each side, the
-spread, and how old the book is.*
+*The dashboard (`docker compose run --rm dashboard`) is only a window for inspecting the orderbook
+live: the top 10 price levels on each side, the spread, and how old the book is. 
 
 ## What it does
 
@@ -81,6 +82,30 @@ so it is not part of `requirements.txt`. Set up the local virtual environment fi
 
 `.venv/bin/python -i tools/query.py` opens an interactive prompt with the views ready. See
 [tools/duckdb_init.sql](tools/duckdb_init.sql) for more example queries.
+
+#### Schema
+
+`tools/query.py` gives two views over the Parquet files. Each row is one published book, and there
+are 10 a second. Times are UTC.
+
+`book` has every column (47):
+
+| Column | Type | What it holds |
+|---|---|---|
+| `kafka_offset` | BIGINT | the record's position in `l2.book.btc-usd`; unique, so it identifies the row |
+| `sequence_num` | BIGINT | Coinbase's `sequence_num` of the last frame applied to the book |
+| `timestamp` | TIMESTAMPTZ | Coinbase's time on that frame |
+| `published_at` | TIMESTAMPTZ | when the book builder published the record |
+| `doubtful` | BOOLEAN | true from the first missed `sequence_num` on |
+| `bid_px_00`…`09`, `bid_sz_00`…`09`, `ask_px_00`…`09`, `ask_sz_00`…`09` | DECIMAL(18,8) | price and size of 10 levels a side; `00` is the best; a missing level is NULL |
+| `symbol`, `date` | VARCHAR, DATE | from the folder names; `WHERE date = …` skips other days' files |
+
+`book_l1` has the best level only: `published_at`, `timestamp`, `doubtful`, `best_bid`, `best_ask`,
+`spread`, `mid` (a DOUBLE; the rest stay exact decimals), `best_bid_size`, `best_ask_size`,
+`symbol`, `date`.
+
+Each file also carries `l2.*` metadata, such as its row count, offsets, and doubtful and crossed
+rows. Read it with `parquet_kv_metadata()`.
 
 ## Tests
 
