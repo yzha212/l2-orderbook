@@ -1,6 +1,6 @@
 # l2-orderbook
 
-A data pipeline that captures Coinbase's live BTC-USD Level 2 order book feed, rebuilds the book in
+A data pipeline that captures Coinbase's live BTC-USD Level 2 WebSocket channel, rebuilds the book in
 memory, and archives it to Parquet. Each job is one small Python service, and Redpanda topics
 connect them.
 
@@ -9,9 +9,8 @@ connect them.
 
 ![Live dashboard: the top 10 bids and asks for BTC-USD, repainted 10 times a second](assets/dashboard.gif)
 
-*The dashboard (`docker compose run --rm dashboard`) is only a window for watching the pipeline
-work: the top 10 price levels on each side, the spread, and how old the book is. `docker compose up`
-does not start it, it writes nothing, and the pipeline runs the same without it.*
+*The dashboard (`docker compose run --rm dashboard`) is only a window for inspecting the orderbook
+live: the top 10 price levels on each side, the spread, and how old the book is. 
 
 ## What it does
 
